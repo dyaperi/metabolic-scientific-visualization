@@ -30,7 +30,7 @@ def load_dataset(dataset_name):
     else:
         filename = "mets_dashboard_augmented_500.csv"
 
-    df = pd.read_csv("C:/Users/My Pc/SV/pone.0224054.s002.csv")
+    df = pd.read_csv(DATA_DIR / filename)
 
     required = [
         "sr_no",
