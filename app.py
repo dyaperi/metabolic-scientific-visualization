@@ -276,9 +276,19 @@ else:
     ]
 
     st.dataframe(
-        filtered_df[preview_columns],
-        use_container_width=True,
-        hide_index=True
+    filtered_df[preview_columns].rename(columns={
+        "sr_no": "Respondent ID",
+        "data_source": "Data Source",
+        "ethnicity_label": "Ethnicity",
+        "gender_label": "Gender",
+        "age_group_label": "Age Group",
+        "education_label": "Education Level",
+        "activity_label": "Physical Activity",
+        "eating_speed_label": "Eating Speed",
+        "mets_status": "MetS Status"
+    }),
+    use_container_width=True,
+    hide_index=True
     )
 
 
@@ -523,14 +533,18 @@ for tab, (chart_title, group_col, group_order) in zip(
             with st.expander("View summary data"):
 
                 st.dataframe(
-                    summary[
-                        [
-                            group_col,
-                            "total",
-                            "cases",
-                            "prevalence"
-                        ]
-                    ].round(2),
+                   summary[
+                        [group_col, "total", "cases", "prevalence"]
+                    ]
+                    .rename(columns={
+                        group_col: chart_title.replace(
+                            "MetS Prevalence by ", ""
+                        ),
+                        "total": "Total Respondents",
+                        "cases": "MetS Cases",
+                        "prevalence": "MetS Prevalence (%)"
+                    })
+                    .round(2),
                     use_container_width=True,
                     hide_index=True
                 )
@@ -713,23 +727,48 @@ def plot_100_stacked(data, group_col, group_order, title):
         use_container_width=True
     )
 
+        # Display sample sizes for each category
+    count_details = " | ".join(
+        f"{row[group_col]}: n={int(row['total'])}"
+        for _, row in summary.iterrows()
+    )
+
+    st.caption(
+        f"Group sample sizes — {count_details}. "
+        "Percentages are calculated within each category."
+    )
+
     # Group sample sizes and proportions
     with st.expander("View counts and percentages"):
 
         st.dataframe(
-            summary[
-                [
-                    group_col,
-                    "total",
-                    "mets_cases",
-                    "non_mets",
-                    "mets_pct",
-                    "non_mets_pct"
-                ]
-            ].round(2),
-            use_container_width=True,
-            hide_index=True
-        )
+    summary[
+        [
+            group_col,
+            "total",
+            "mets_cases",
+            "non_mets",
+            "mets_pct",
+            "non_mets_pct"
+        ]
+    ]
+    .rename(columns={
+        group_col: (
+            "Physical Activity"
+            if group_col == "activity_label"
+            else "Eating Speed"
+        ),
+        "total": "Total Respondents",
+        "mets_cases": "With MetS (n)",
+        "non_mets": "Without MetS (n)",
+        "mets_pct": "With MetS (%)",
+        "non_mets_pct": "Without MetS (%)"
+    })
+    .round(2),
+    use_container_width=True,
+    hide_index=True
+)
+        
 
 # Two dashboard tabs
 tab_activity, tab_eating = st.tabs(
@@ -1064,16 +1103,21 @@ else:
     with st.expander("View BMI Summary Statistics"):
 
         st.dataframe(
-            bmi_summary.reset_index().round(2),
-            use_container_width=True,
-            hide_index=True
-        )
-
-    st.caption(
-        "Source: Iqbal et al. (2020), PLOS ONE. "
-        "Original (481) is the default dataset. "
-        "Augmented mode includes 19 synthetic records."
-    )
+    bmi_summary.reset_index()
+    .rename(columns={
+        "mets_status": "MetS Status",
+        "n": "Respondents",
+        "mean": "Mean BMI",
+        "median": "Median BMI",
+        "std": "Standard Deviation",
+        "q1": "Q1",
+        "q3": "Q3",
+        "iqr": "Interquartile Range"
+    })
+    .round(2),
+    use_container_width=True,
+    hide_index=True
+)
 
 # --------------------------------------------------
 
@@ -1131,10 +1175,6 @@ tab_scatter, tab_heatmap = st.tabs(
 
 with tab_scatter:
 
-    st.markdown(
-        "**Fasting Blood Glucose vs Triglycerides "
-        "by MetS Status**"
-    )
 
     scatter_data = clinical_plot_df.dropna(
         subset=["g1fbs", "g4tg", "mets_status"]
@@ -1234,10 +1274,6 @@ with tab_scatter:
 
 with tab_heatmap:
 
-    st.markdown(
-        "**Spearman Correlation Among "
-        "Clinical Indicators**"
-    )
 
     corr_data = clinical_plot_df[
         list(clinical_vars.keys())
